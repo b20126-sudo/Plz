@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>전극 모듈화 시뮬레이터</title>
+    <style>
+        body {
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, 'Helvetica Neue', 'Segoe UI', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+            background-color: #f4f6f9;
+            color: #333;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            margin: 0;
+        }
+        h1 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+        p.subtitle {
+            color: #7f8c8d;
+            margin-top: 0;
+            margin-bottom: 30px;
+        }
+        .container {
+            display: flex;
+            gap: 40px;
+            max-width: 1200px;
+            width: 100%;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .panel {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            flex: 1;
+            min-width: 300px;
+        }
+        h2 {
+            font-size: 1.2rem;
+            margin-top: 0;
+            border-bottom: 2px solid #ecf0f1;
+            padding-bottom: 10px;
+            color: #34495e;
+        }
+        /* 전극 선택 카드 */
+        .electrode-cards {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 10px;
+        }
+        .card {
+            padding: 15px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        .card.active {
+            border-color: #2c3e50;
+            box-shadow: 0 0 0 3px rgba(44, 62, 80, 0.2);
+        }
+        .card-title {
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 5px;
+        }
+        .color-badge {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            border: 1px solid rgba(0,0,0,0.2);
+        }
+        .card-desc {
+            font-size: 0.9rem;
+            color: #666;
+        }
+        /* 테트리스 모양 선택 */
+        .shape-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        .shape-btn {
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            cursor: pointer;
+            background: white;
+            display: grid;
+            gap: 2px;
+        }
+        .shape-btn.active {
+            border-color: #3498db;
+            background: #ebf5fb;
+        }
+        .mini-cell {
+            width: 12px;
+            height: 12px;
+            background: #95a5a6;
+            border-radius: 2px;
+        }
+        .mini-cell.empty { background: transparent; }
+
+        /* 8x8 그리드 */
+        .grid-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(8, 40px);
+            grid-template-rows: repeat(8, 40px);
+            gap: 1px;
+            background: #bdc3c7;
+            border: 2px solid #7f8c8d;
+            border-radius: 4px;
+            padding: 2px;
+        }
+        .cell {
+            width: 40px;
+            height: 40px;
+            background: white;
+            cursor: pointer;
+            transition: background 0.1s;
+        }
+        .cell:hover {
+            background: #ecf0f1;
+        }
+
+        /* 컨트롤 및 결과 */
+        .controls {
+            margin-top: 20px;
+            display: flex;
+            gap: 10px;
+            width: 100%;
+        }
+        button {
+            padding: 12px 20px;
+            font-size: 1rem;
+            font-weight: bold;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.2s;
+            flex: 1;
+        }
+        .btn-reset { background: #e74c3c; color: white; }
+        .btn-reset:hover { background: #c0392b; }
+        .btn-submit { background: #2ecc71; color: white; }
+        .btn-submit:hover { background: #27ae60; }
+
+        #result-box {
+            margin-top: 20px;
+            padding: 20px;
+            background: #34495e;
+            color: white;
+            border-radius: 8px;
+            display: none;
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        #result-box h3 { margin-top: 0; color: #f1c40f; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>배터리 전극 모듈화 시뮬레이터</h1>
+    <p class="subtitle">모듈 블록을 조립하여 최적의 전극을 설계해보세요. (배치된 블록을 다시 누르면 지워집니다)</p>
+
+    <div class="container">
+        <div class="panel">
+            <h2>1. 전극 소재 선택</h2>
+            <div class="electrode-cards" id="electrode-list">
+                </div>
+
+            <h2 style="margin-top: 20px;">2. 모듈 형태(블록) 선택</h2>
+            <p style="font-size: 0.85rem; color: #7f8c8d;">원하는 모양을 누른 뒤 우측 그리드(판)를 클릭해 배치하세요.</p>
+            <div class="shape-container" id="shape-list">
+                </div>
+        </div>
+
+        <div class="panel grid-wrapper">
+            <h2>3. 8x8 전극 설계 캔버스</h2>
+            <div class="grid" id="main-grid">
+                </div>
+            
+            <div class="controls">
+                <button class="btn-reset" onclick="resetGrid()">초기화</button>
+                <button class="btn-submit" onclick="analyzeResult()">결과 보기</button>
+            </div>
+
+            <div id="result-box">
+                <h3>분석 결과 보고서</h3>
+                <div id="result-content"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 전극 데이터 정의
+        const electrodes = [
+            { id: 'lco', name: '하이니켈 양극재', color: '#e74c3c', desc: '에너지 밀도가 높아 고출력을 냅니다. 하지만 안정성이 다소 낮습니다.' },
+            { id: 'lfp', name: 'LFP 양극재', color: '#3498db', desc: '에너지 밀도는 낮지만 화재 위험이 적고 안정성이 매우 뛰어납니다.' },
+            { id: 'silicon', name: '실리콘 음극재', color: '#f1c40f', desc: '기존 흑연 대비 압도적인 용량을 자랑하지만, 부피 팽창 제어가 필요합니다.' },
+            { id: 'binder', name: '바인더/도전재', color: '#95a5a6', desc: '전극 소재들을 묶어주고 전자가 잘 통하도록 돕는 필수 뼈대입니다.' }
+        ];
+
+        // 테트리스 모양 정의 (1은 블록, 0은 빈칸)
+        const shapes = [
+            { id: 'square', matrix: [[1,1], [1,1]] }, // O
+            { id: 'line', matrix: [[1,1,1,1]] }, // I
+            { id: 't-shape', matrix: [[1,1,1], [0,1,0]] }, // T
+            { id: 'l-shape', matrix: [[1,0], [1,0], [1,1]] }, // L
+            { id: 's-shape', matrix: [[0,1,1], [1,1,0]] } // S
+        ];
+
+        let selectedElectrode = electrodes[0];
+        let selectedShape = shapes[0];
+        let gridData = Array(8).fill().map(() => Array(8).fill(null));
+
+        // 초기 렌더링
+        function init() {
+            renderElectrodes();
+            renderShapes();
+            renderGrid();
+        }
+
+        // 전극 카드 렌더링
+        function renderElectrodes() {
+            const container = document.getElementById('electrode-list');
+            container.innerHTML = electrodes.map(el => `
+                <div class="card ${el.id === selectedElectrode.id ? 'active' : ''}" onclick="selectElectrode('${el.id}')">
+                    <div class="card-title">
+                        <div class="color-badge" style="background-color: ${el.color}"></div>
+                        ${el.name}
+                    </div>
+                    <div class="card-desc">${el.desc}</div>
+                </div>
+            `).join('');
+        }
+
+        // 형태 버튼 렌더링
+        function renderShapes() {
+            const container = document.getElementById('shape-list');
+            container.innerHTML = shapes.map(sh => {
+                const cols = sh.matrix[0].length;
+                const rows = sh.matrix.length;
+                let miniGrid = `<div style="display: grid; grid-template-columns: repeat(${cols}, 12px); gap: 2px;">`;
+                for(let r=0; r<rows; r++) {
+                    for(let c=0; c<cols; c++) {
+                        miniGrid += `<div class="mini-cell ${sh.matrix[r][c] ? '' : 'empty'}"></div>`;
+                    }
+                }
+                miniGrid += '</div>';
+
+                return `
+                <div class="shape-btn ${sh.id === selectedShape.id ? 'active' : ''}" onclick="selectShape('${sh.id}')">
+                    ${miniGrid}
+                </div>
+                `;
+            }).join('');
+        }
+
+        // 그리드 렌더링
+        function renderGrid() {
+            const container = document.getElementById('main-grid');
+            container.innerHTML = '';
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    if (gridData[r][c]) {
+                        cell.style.backgroundColor = gridData[r][c].color;
+                        cell.style.border = '1px solid rgba(0,0,0,0.1)';
+                    }
+                    
+                    // 마우스 오버 시 미리보기 효과
+                    cell.addEventListener('mouseenter', () => previewShape(r, c));
+                    cell.addEventListener('mouseleave', () => clearPreview());
+                    
+                    // 클릭 이벤트 수정: 이미 블록이 있으면 지우고, 없으면 배치
+                    cell.addEventListener('click', () => {
+                        if (gridData[r][c]) {
+                            // 블록 지우기 기능
+                            gridData[r][c] = null;
+                            document.getElementById('result-box').style.display = 'none';
+                            renderGrid();
+                        } else {
+                            // 블록 배치 기능
+                            placeShape(r, c);
+                        }
+                    });
+                    
+                    container.appendChild(cell);
+                }
+            }
+        }
+
+        // 상태 변경 함수들
+        window.selectElectrode = (id) => {
+            selectedElectrode = electrodes.find(e => e.id === id);
+            renderElectrodes();
+        };
+
+        window.selectShape = (id) => {
+            selectedShape = shapes.find(s => s.id === id);
+            renderShapes();
+        };
+
+        // 배치 미리보기
+        function previewShape(startRow, startCol) {
+            clearPreview();
+            
+            // 이미 블록이 있는 곳에 마우스를 올리면 미리보기를 보여주지 않음 (지우기 우선)
+            if (gridData[startRow][startCol]) {
+                const index = startRow * 8 + startCol;
+                const cell = document.getElementById('main-grid').children[index];
+                cell.style.opacity = '0.5'; // 지워질 수 있음을 시각적으로 힌트 줌
+                return;
+            }
+
+            const matrix = selectedShape.matrix;
+            for (let r = 0; r < matrix.length; r++) {
+                for (let c = 0; c < matrix[0].length; c++) {
+                    if (matrix[r][c] === 1) {
+                        const targetRow = startRow + r;
+                        const targetCol = startCol + c;
+                        if (targetRow < 8 && targetCol < 8 && !gridData[targetRow][targetCol]) {
+                            const index = targetRow * 8 + targetCol;
+                            const cell = document.getElementById('main-grid').children[index];
+                            cell.style.backgroundColor = selectedElectrode.color;
+                            cell.style.opacity = '0.5';
+                        }
+                    }
+                }
+            }
+        }
+
+        function clearPreview() {
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const index = r * 8 + c;
+                    const cell = document.getElementById('main-grid').children[index];
+                    cell.style.opacity = '1';
+                    if (!gridData[r][c]) {
+                        cell.style.backgroundColor = 'white';
+                    }
+                }
+            }
+        }
+
+        // 모양 배치
+        function placeShape(startRow, startCol) {
+            const matrix = selectedShape.matrix;
+            
+            // 충돌 및 범위 검사
+            for (let r = 0; r < matrix.length; r++) {
+                for (let c = 0; c < matrix[0].length; c++) {
+                    if (matrix[r][c] === 1) {
+                        const targetRow = startRow + r;
+                        const targetCol = startCol + c;
+                        if (targetRow >= 8 || targetCol >= 8 || gridData[targetRow][targetCol]) {
+                            return; // 배치 불가
+                        }
+                    }
+                }
+            }
+
+            // 실제 데이터 반영
+            for (let r = 0; r < matrix.length; r++) {
+                for (let c = 0; c < matrix[0].length; c++) {
+                    if (matrix[r][c] === 1) {
+                        gridData[startRow + r][startCol + c] = selectedElectrode;
+                    }
+                }
+            }
+            
+            document.getElementById('result-box').style.display = 'none'; // 수정 시 결과창 숨김
+            renderGrid();
+        }
+
+        window.resetGrid = () => {
+            gridData = Array(8).fill().map(() => Array(8).fill(null));
+            document.getElementById('result-box').style.display = 'none';
+            renderGrid();
+        };
+
+        // 결과 분석 로직
+        window.analyzeResult = () => {
+            let filledCount = 0;
+            const counts = { lco: 0, lfp: 0, silicon: 0, binder: 0 };
+            
+            for(let r=0; r<8; r++) {
+                for(let c=0; c<8; c++) {
+                    if(gridData[r][c]) {
+                        filledCount++;
+                        counts[gridData[r][c].id]++;
+                    }
+                }
+            }
+
+            const resultBox = document.getElementById('result-box');
+            const content = document.getElementById('result-content');
+            resultBox.style.display = 'block';
+
+            let fillRate = Math.round((filledCount / 64) * 100);
+            let analysisHTML = `<p><strong>총 공간 활용률:</strong> ${fillRate}% (${filledCount}/64 칸)</p>`;
+
+            // 1. 작동 여부 평가 (도전재/바인더 유무)
+            let operability = "";
+            if (filledCount === 0) {
+                content.innerHTML = "<p>배치된 전극이 없습니다. 블록을 먼저 조립해주세요!</p>";
+                return;
+            } else if (counts.binder === 0) {
+                operability = "<span style='color:#e74c3c;'>작동 불가 (바인더/도전재 누락)</span> - 전극을 묶어주고 전자를 통하게 할 뼈대가 없어 배터리로서 기능할 수 없습니다.";
+            } else if (counts.lco === 0 && counts.lfp === 0) {
+                operability = "<span style='color:#e74c3c;'>작동 불가 (양극재 누락)</span> - 에너지를 공급할 양극재가 없습니다.";
+            } else if (counts.silicon === 0) {
+                operability = "<span style='color:#f1c40f;'>작동 불안정 (음극재 누락)</span> - 리튬 이온을 받아줄 음극재가 없어 정상적인 사이클 구동이 어렵습니다.";
+            } else {
+                operability = "<span style='color:#2ecc71;'>정상 작동 가능</span> - 필수 구성 요소가 모두 포함되었습니다.";
+            }
+            analysisHTML += `<p><strong>작동 여부:</strong> ${operability}</p>`;
+
+            // 2. 효율성 및 실제 활용 가능성 (공간 활용률 및 비율 기반)
+            let practicality = "";
+            if (fillRate < 60) {
+                practicality = "빈 공간이 너무 많아 부피 대비 <strong>에너지 밀도가 매우 낮습니다.</strong> 상용화하기에는 비효율적입니다.";
+            } else {
+                if (counts.lco > counts.lfp * 2) {
+                    practicality = "하이니켈 양극재 비중이 높아 <strong>고출력/고용량 전기차(EV) 배터리</strong>로 실제 활용 가치가 높습니다. 단, 열 관리를 위한 쿨링 시스템이 추가로 요구됩니다.";
+                } else if (counts.lfp > counts.lco * 2) {
+                    practicality = "LFP 양극재 위주로 설계되어 <strong>안정성이 극대화</strong>되었습니다. 에너지저장장치(ESS)나 보급형 전기차에 즉시 활용 가능한 실용적인 모듈입니다.";
+                } else if (counts.silicon > (counts.lco + counts.lfp)) {
+                    practicality = "실리콘 음극재 비중이 과도하게 높습니다! 충방전 시 부피 팽창(Swelling)을 제어하지 못해 <strong>배터리가 파손될 위험</strong>이 큽니다.";
+                } else {
+                    practicality = "용량(하이니켈/실리콘)과 안정성(LFP), 그리고 구조적 안정성(바인더)이 적절히 혼합된 <strong>하이브리드형 설계</strong>입니다. 훌륭한 밸런스를 보여줍니다.";
+                }
+            }
+            analysisHTML += `<p><strong>실제 활용 가능성 분석:</strong> ${practicality}</p>`;
+
+            content.innerHTML = analysisHTML;
+        };
+
+        // 앱 시작
+        init();
+    </script>
+</body>
+</html>
